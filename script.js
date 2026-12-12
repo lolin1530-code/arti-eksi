@@ -26,11 +26,7 @@ let avatarIsEraser = false;
 let avatarUndoStack = [];
 
 let friendData = { friends: [], incoming: [], outgoing: [] };
-let playerStats = {
-  wins: 0, losses: 0, draws: 0, total_matches: 0,
-  current_unbeaten_streak: 0, best_unbeaten_streak: 0, win_rate: 0
-};
-let friendStatsById = {};
+let playerStats = {};
 let boundProfileRoomKey = "";
 let profileBindingPromise = null;
 let currentOpponentName = "Karşı taraf";
@@ -153,7 +149,6 @@ function showProfileView() {
   $("profileRecoveryArea").classList.add("hidden");
   $("profileViewArea").classList.remove("hidden");
   renderProfile();
-  loadProfileStats();
   loadProfileAvatar();
 }
 
@@ -353,74 +348,6 @@ async function refreshRemoteProfile() {
   }
 }
 
-function formatStatsSummary(stats) {
-  const s = stats || {};
-  const wins = Number(s.wins) || 0;
-  const losses = Number(s.losses) || 0;
-  const draws = Number(s.draws) || 0;
-  const current = Number(s.current_unbeaten_streak) || 0;
-  const best = Number(s.best_unbeaten_streak) || 0;
-  return `G: ${wins} · M: ${losses} · B: ${draws} · Yenilmezlik: ${current} · Rekor: ${best}`;
-}
-
-function renderProfileStats() {
-  const s = playerStats || {};
-  const wins = Number(s.wins) || 0;
-  const losses = Number(s.losses) || 0;
-  const draws = Number(s.draws) || 0;
-  const total = Number(s.total_matches) || 0;
-  const rate = total ? (Number.isFinite(Number(s.win_rate)) ? Number(s.win_rate) : wins * 100 / total) : 0;
-  const values = {
-    profileWins: wins,
-    profileLosses: losses,
-    profileDraws: draws,
-    profileTotalMatches: total,
-    profileWinRate: `%${rate.toFixed(1)}`,
-    profileCurrentUnbeaten: Number(s.current_unbeaten_streak) || 0,
-    profileBestUnbeaten: Number(s.best_unbeaten_streak) || 0
-  };
-  Object.entries(values).forEach(([id, value]) => {
-    const el = $(id);
-    if (el) el.textContent = String(value);
-  });
-}
-
-async function loadProfileStats() {
-  if (!playerProfile || !playerProfile.synced || !projectUrl || !apiKey) return;
-  try {
-    const result = await rpc("get_public_wl_stats", { p_profile_ids: [playerProfile.id] });
-    const row = Array.isArray(result) ? result[0] : result;
-    if (row) playerStats = { ...playerStats, ...row };
-    renderProfileStats();
-    renderMatchProfiles();
-  } catch (error) {
-    console.warn("Profil istatistikleri yüklenemedi:", error);
-  }
-}
-
-function renderProfile() {
-  if (!playerProfile) return;
-
-  renderProfileAvatar(playerProfile.avatarData || "");
-  paintProfileName($("profileDisplayName"), playerProfile.username, playerProfile.avatarData || "");
-  $("profileAvatarLetter").textContent = playerProfile.username.charAt(0).toLocaleUpperCase("tr-TR");
-  $("recoveryCodeDisplay").textContent = playerProfile.recoveryCode || "Kurtarma kodu bulunamadı";
-  $("recoveryCodeStatus").textContent = playerProfile.recoverySaved
-    ? "Kurtarma kodun sunucuya kaydedildi. Güvenli bir yere kopyala."
-    : "Kurtarma kodunun sunucuya kaydedilmesi bekleniyor.";
-  renderProfileStats();
-}
-
-async function copyRecoveryCode() {
-  if (!playerProfile || !playerProfile.recoveryCode) return;
-  try {
-    await navigator.clipboard.writeText(playerProfile.recoveryCode);
-    $("recoveryCodeStatus").textContent = "Kurtarma kodu kopyalandı.";
-  } catch {
-    $("recoveryCodeStatus").textContent = "Kodu seçip elle kopyalayabilirsin.";
-  }
-}
-
 function getMatchKey(state) {
   if (!state || !state.match_id) return "";
   const history = Array.isArray(state.history) ? state.history : [];
@@ -470,21 +397,7 @@ async function processMatchResult(state) {
       const detail = error && (error.message || error.details || error.hint || error.code)
         ? [error.message, error.details, error.hint, error.code].filter(Boolean).join(" | ")
         : String(error || "Bilinmeyen sunucu hatası");
-      window.__artiResultSyncError = detail;
-      console.error("Maç sonucu kaydedilemedi:", error);
-      return false;
-    }
-  })();
-
-  window.__artiResultSyncPromises.set(matchKey, syncPromise);
-  try {
-    return await syncPromise;
-  } finally {
-    window.__artiResultSyncPromises.delete(matchKey);
-  }
-}
-
-function renderProfileAvatar(data) {
+      window.function renderProfileAvatar(data) {
   const image = $("profileAvatarImage");
   const letter = $("profileAvatarLetter");
   if (!image || !letter) return;
@@ -811,24 +724,9 @@ async function loadFriendData() {
       outgoing: Array.isArray(result.outgoing) ? result.outgoing : []
     };
 
-    await loadFriendStats();
     renderFriendData();
   } catch (error) {
     $("friendStatus").textContent = error.message;
-  }
-}
-
-async function loadFriendStats() {
-  const ids = friendData.friends.map(getFriendId).filter(id => /^[0-9a-f-]{36}$/i.test(id));
-  friendStatsById = {};
-  if (!ids.length) return;
-  try {
-    const result = await rpc("get_public_wl_stats", { p_profile_ids: ids });
-    (Array.isArray(result) ? result : []).forEach(row => {
-      if (row && row.profile_id) friendStatsById[row.profile_id] = row;
-    });
-  } catch (error) {
-    console.warn("Arkadaş istatistikleri yüklenemedi:", error);
   }
 }
 
@@ -884,10 +782,9 @@ function renderFriendData() {
   } else {
     friendData.friends.forEach(item => {
       const username = item.username || item.friend_username || "Oyuncu";
-      const friendStats = friendStatsById[getFriendId(item)];
       const card = createFriendCard(
         username,
-        friendStats ? formatStatsSummary(friendStats) : "Maç istatistikleri yükleniyor...",
+        "Arkadaşın",
         null,
         null
       );
@@ -1061,37 +958,16 @@ function renderMatchProfiles(state = gameState) {
   if (opponentHeading) opponentHeading.textContent = currentOpponentName + " adlı oyuncunun tahminleri";
 
   function paint(slot, data, isOwn) {
-    data = data
-      ? (isOwn && local ? { ...data, ...local, ...playerStats } : data)
-      : (isOwn ? local : null);
+    data = data || (isOwn ? local : null);
     const name = $("player" + slot + "ProfileName");
-    const stats = $("player" + slot + "ProfileStats");
-    const streak = $("player" + slot + "ProfileStreak");
     if (!name) return;
-
-    if (!data) {
-      name.textContent = isOwn
-        ? (local && local.username ? local.username : "Profil Bağlanmadı")
-        : ((slot === 1 ? cached.player1?.username : cached.player2?.username) || opponentName || "Oyuncu " + slot);
-      if (stats) stats.innerHTML = '<span class="match-stat-win" title="Galibiyet"><svg class="match-stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v2a4 4 0 0 0 4 4M16 6h3v2a4 4 0 0 1-4 4M12 12v5m-4 3h8m-7-3h6"/></svg><strong>0</strong></span><span class="match-stat-loss" title="Mağlubiyet"><svg class="match-stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8v3a2 2 0 0 0 2 2h1l1 3h8l1-3h1a2 2 0 0 0 2-2v-3a8 8 0 0 0-8-8Z"/><path d="M9 10h.01M15 10h.01M9 14h6"/></svg><strong>0</strong></span>';
-      if (streak) streak.innerHTML = '🔥 Yenilmezlik Serisi: <strong>0</strong>';
-      return;
-    }
-    if (stats) {
-      stats.innerHTML = data.total_matches !== undefined
-        ? '<span class="match-stat-win" title="Galibiyet"><svg class="match-stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v2a4 4 0 0 0 4 4M16 6h3v2a4 4 0 0 1-4 4M12 12v5m-4 3h8m-7-3h6"/></svg><strong>' + (Number(data.wins) || 0) + '</strong></span><span class="match-stat-loss" title="Mağlubiyet"><svg class="match-stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8v3a2 2 0 0 0 2 2h1l1 3h8l1-3h1a2 2 0 0 0 2-2v-3a8 8 0 0 0-8-8Z"/><path d="M9 10h.01M15 10h.01M9 14h6"/></svg><strong>' + (Number(data.losses) || 0) + '</strong></span>'
-        : '<span class="match-stat-win" title="Galibiyet"><svg class="match-stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v2a4 4 0 0 0 4 4M16 6h3v2a4 4 0 0 1-4 4M12 12v5m-4 3h8m-7-3h6"/></svg><strong>—</strong></span><span class="match-stat-loss" title="Mağlubiyet"><svg class="match-stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8v3a2 2 0 0 0 2 2h1l1 3h8l1-3h1a2 2 0 0 0 2-2v-3a8 8 0 0 0-8-8Z"/><path d="M9 10h.01M15 10h.01M9 14h6"/></svg><strong>—</strong></span>';
-    }
-    if (streak) {
-      streak.innerHTML = data.total_matches !== undefined
-        ? '🔥 Yenilmezlik Serisi: <strong>' + (Number(data.current_unbeaten_streak) || 0) + '</strong>'
-        : '🔥 Yenilmezlik Serisi: <strong>—</strong>';
-    }
-
-    const avatarData = data.id && roomProfileAvatars[data.id] !== undefined
+    const fallbackName = isOwn
+      ? (local && local.username ? local.username : "Profil Bağlanmadı")
+      : ((slot === 1 ? cached.player1?.username : cached.player2?.username) || opponentName || "Oyuncu " + slot);
+    const avatarData = data && data.id && roomProfileAvatars[data.id] !== undefined
       ? roomProfileAvatars[data.id]
       : (isOwn && local ? local.avatarData : "");
-    paintProfileName(name, data.username || (isOwn ? "Sen" : (opponentName || "Oyuncu " + slot)), avatarData);
+    paintProfileName(name, data && data.username ? data.username : fallbackName, avatarData);
   }
 
   paint(1, p1 || (ownSlot === 1 ? local : null), ownSlot === 1);
@@ -1563,7 +1439,6 @@ async function refreshState() {
       }
     }
 
-    await processMatchResult(state);
 
     const previousWasActive = previousState && ["playing", "last_chance"].includes(previousState.status);
     const previousWasMyTurn = previousWasActive && Number(previousState.turn) === Number(playerNumber);
@@ -1679,17 +1554,8 @@ async function refreshState() {
       $("gameResultText").className = "";
       $("restartBtn").classList.remove("hidden");
       setTurnMessage("");
-      if (state.winner === null || state.winner === undefined) {
-        $("gameResultText").textContent = "⚖ BERABERE!";
-        $("gameResultText").style.color = "#e8c34d";
-      } else if (Number(state.winner) === playerNumber) {
-        $("gameResultText").textContent = "🏆 ZAFER! KAZANDIN!";
-        $("gameResultText").style.color = "#27c982";
-      } else {
-        $("gameResultText").textContent = "OYUN BİTTİ · KAYBETTİN";
-        $("gameResultText").style.color = "#ff5364";
-      }
-      await updateRestartStatus();
+      $("gameResultText").textContent = "";
+      $("gameResultText").style.color = "";
     } else {
       clearStartMessage();
       $("guessBtn").disabled = true;
