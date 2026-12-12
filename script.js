@@ -348,56 +348,7 @@ async function refreshRemoteProfile() {
   }
 }
 
-function getMatchKey(state) {
-  if (!state || !state.match_id) return "";
-  const history = Array.isArray(state.history) ? state.history : [];
-  return [state.room_code || roomCode, state.match_id, state.winner === null || state.winner === undefined ? "draw" : state.winner, JSON.stringify(history)].join("|");
-}
-
-/* Her tamamlanan turu sunucuda tekil ve idempotent biçimde W/L sistemine kaydeder. */
-async function processMatchResult(state) {
-  if (!state || state.status !== "finished" || !state.match_id || !playerProfile || !playerProfile.synced) return false;
-
-  const ownRoomProfile = Number(playerNumber) === 1 ? state.player1_profile : state.player2_profile;
-  if (!ownRoomProfile || ownRoomProfile.id !== playerProfile.id) {
-    window.__artiResultSyncError = "Profilin bu maçın oyuncu slotuna bağlı görünmüyor. Profil-oda eşleştirmesi doğrulanamadı.";
-    return false;
-  }
-
-  const matchKey = getMatchKey(state);
-  if (!matchKey) return false;
-  if (!window.__artiResultSyncDone) window.__artiResultSyncDone = new Set();
-  if (!window.__artiResultSyncPromises) window.__artiResultSyncPromises = new Map();
-  if (window.__artiResultSyncDone.has(matchKey)) return true;
-
-  // Polling ve "Tekrar Oyna" aynı anda kayıt başlatırsa ikinci çağrı
-  // başarısız sayılmasın; devam eden kayıt işleminin sonucunu beklesin.
-  const existingPromise = window.__artiResultSyncPromises.get(matchKey);
-  if (existingPromise) return existingPromise;
-
-  const syncPromise = (async () => {
-    try {
-      const result = await rpc("record_room_profile_results", {
-        p_token: playerToken,
-        p_profile_id: playerProfile.id,
-        p_profile_token: playerProfile.token,
-        p_match_key: matchKey
-      });
-      if (result && result.success === false) throw new Error(result.message || "Maç sonucu kaydedilemedi.");
-
-      window.__artiResultSyncDone.add(matchKey);
-      await loadProfileStats();
-
-      if (Number(playerNumber) === 1 && state.player1_profile) state.player1_profile = { ...state.player1_profile, ...playerStats };
-      if (Number(playerNumber) === 2 && state.player2_profile) state.player2_profile = { ...state.player2_profile, ...playerStats };
-      renderMatchProfiles(state);
-      if (!$("profileModal").classList.contains("hidden")) await loadFriendData();
-      return true;
-    } catch (error) {
-      const detail = error && (error.message || error.details || error.hint || error.code)
-        ? [error.message, error.details, error.hint, error.code].filter(Boolean).join(" | ")
-        : String(error || "Bilinmeyen sunucu hatası");
-      window.function renderProfileAvatar(data) {
+function renderProfileAvatar(data) {
   const image = $("profileAvatarImage");
   const letter = $("profileAvatarLetter");
   if (!image || !letter) return;
