@@ -1295,7 +1295,8 @@ async function updateRestartStatus() {
 async function requestRestart() {
   if (!gameState || gameState.status !== "finished") return;
   $("restartBtn").disabled = true;
-    $("restartBtn").textContent = "BEKLE...";
+  $("restartBtn").textContent = "BEKLE...";
+  try {
     const result = await rpc("request_restart", { p_token: playerToken });
     if (result.restarted) {
       $("restartStatus").textContent = "Yeni oyun hazırlanıyor.";
