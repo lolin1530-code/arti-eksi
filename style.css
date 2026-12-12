@@ -584,3 +584,7 @@ body{background:radial-gradient(ellipse at 50% -18%,#26345b 0%,#151a2a 42%,#0d11
   .match-profile-streak{font-size:10px;margin-top:9px}
   .match-profile-streak strong{font-size:12px}
 }
+
+
+/* W/L göstergeleri ve başarım arayüzü kaldırıldı. */
+.match-profile-stats,.match-profile-streak,.profile-wl-stats,.achievement-toast,.achievement-title-badge,.profile-equipped-title{display:none!important}
