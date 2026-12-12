@@ -330,7 +330,6 @@ async function syncProfileIfNeeded() {
   }
 
   await refreshRemoteProfile();
-  await loadProfileStats();
 }
 
 async function refreshRemoteProfile() {
@@ -1296,40 +1295,6 @@ async function updateRestartStatus() {
 async function requestRestart() {
   if (!gameState || gameState.status !== "finished") return;
   $("restartBtn").disabled = true;
-  $("restartBtn").textContent = "PROFİL VE İSTATİSTİKLER DOĞRULANIYOR...";
-  try {
-    if (playerProfile && playerProfile.synced) {
-      window.__artiResultSyncError = "";
-
-      // Önceki oturumdan kalan "bağlı" işaretine güvenme; sunucuya yeniden yaz.
-      boundProfileRoomKey = "";
-
-      // Eski ekrandaki gameState yerine sunucudan son durumu al.
-      // Önce profilin bu oyuncu oturumuna bağlandığını doğrula.
-      const bound = await bindCurrentProfileToRoom();
-      if (!bound) {
-        throw new Error("Profil odaya bağlanamadı: " +
-          (window.__artiResultSyncError || "Profil eşleştirmesini kontrol et."));
-      }
-
-      const latestState = await rpc("get_game_state", { p_token: playerToken });
-      if (latestState.status !== "finished") {
-        throw new Error("Sunucudaki maç henüz tamamlanmış görünmüyor. Oyunu yenileyip tekrar dene.");
-      }
-      gameState = latestState;
-      if (latestState.player !== undefined && latestState.player !== null) {
-        playerNumber = Number(latestState.player);
-        saveSession();
-      }
-      renderMatchProfiles(latestState);
-
-      const saved = await processMatchResult(latestState);
-      if (!saved) {
-        throw new Error(window.__artiResultSyncError
-          ? "İstatistik kayıt hatası: " + window.__artiResultSyncError
-          : "Maç sonucu kaydedilemedi. Profil bağlantısını ve maç durumunu kontrol et.");
-      }
-    }
     $("restartBtn").textContent = "BEKLE...";
     const result = await rpc("request_restart", { p_token: playerToken });
     if (result.restarted) {
