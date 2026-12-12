@@ -347,6 +347,28 @@ async function refreshRemoteProfile() {
   }
 }
 
+function renderProfile() {
+  if (!playerProfile) return;
+
+  renderProfileAvatar(playerProfile.avatarData || "");
+  paintProfileName($("profileDisplayName"), playerProfile.username, playerProfile.avatarData || "");
+  $("profileAvatarLetter").textContent = playerProfile.username.charAt(0).toLocaleUpperCase("tr-TR");
+  $("recoveryCodeDisplay").textContent = playerProfile.recoveryCode || "Kurtarma kodu bulunamadı";
+  $("recoveryCodeStatus").textContent = playerProfile.recoverySaved
+    ? "Kurtarma kodun sunucuya kaydedildi. Güvenli bir yere kopyala."
+    : "Kurtarma kodunun sunucuya kaydedilmesi bekleniyor.";
+}
+
+async function copyRecoveryCode() {
+  if (!playerProfile || !playerProfile.recoveryCode) return;
+  try {
+    await navigator.clipboard.writeText(playerProfile.recoveryCode);
+    $("recoveryCodeStatus").textContent = "Kurtarma kodu kopyalandı.";
+  } catch {
+    $("recoveryCodeStatus").textContent = "Kodu seçip elle kopyalayabilirsin.";
+  }
+}
+
 function renderProfileAvatar(data) {
   const image = $("profileAvatarImage");
   const letter = $("profileAvatarLetter");
